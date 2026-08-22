@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Driver App (Simulator)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; margin: 0; }
+  #header { background: #1f2933; color: white; padding: 14px 20px; }
+  #header h1 { font-size: 18px; margin: 0; }
+  #hint { font-size: 13px; color: #9fb3c8; margin-top: 4px; }
+  #map { height: calc(100vh - 64px); width: 100%; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>🧑‍✈️ Driver App — Order #ORDER123</h1>
+  <div id="hint">Click anywhere on the map to send your current location to the customer.</div>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const map = L.map('map').setView([18.5204, 73.8567], 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  let marker = null;
+
+  const socket = new WebSocket('ws://' + location.hostname + ':8887');
+  socket.onopen = () => console.log('Driver connected to server');
+
+  // Note: the built-in DriverSimulator (server-side) is also broadcasting on a
+  // timer, so the customer's map will show updates from both this page and the
+  // server simulator. Stop the server-side simulator in Main.java if you want
+  // full manual control only.
+  map.on('click', (e) => {
+    const { lat, lng } = e.latlng;
+
+    if (!marker) {
+      marker = L.marker([lat, lng]).addTo(map);
+    } else {
+      marker.setLatLng([lat, lng]);
+    }
+
+    socket.send(JSON.stringify({
+      orderId: 'ORDER123',
+      driverId: 'DRIVER007',
+      lat: lat,
+      lng: lng,
+      timestamp: Date.now()
+    }));
+  });
+</script>
+
+</body>
+</html>

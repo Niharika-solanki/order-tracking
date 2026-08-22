@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Track Your Order</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; margin: 0; }
+  #header { background: #1f2933; color: white; padding: 14px 20px; }
+  #header h1 { font-size: 18px; margin: 0; }
+  #status { font-size: 13px; color: #9fb3c8; margin-top: 4px; }
+  #status.connected { color: #4ade80; }
+  #map { height: calc(100vh - 64px); width: 100%; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>🚚 Order #ORDER123 — Live Tracking</h1>
+  <div id="status">Connecting…</div>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // --- Map setup ---
+  const map = L.map('map').setView([18.5204, 73.8567], 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const driverIcon = L.divIcon({ html: '🚚', iconSize: [32, 32], className: 'driver-emoji-icon' });
+
+  let marker = null;
+  const trail = [];
+  let trailLine = null;
+
+  function updateDriverPosition(update) {
+    const latlng = [update.lat, update.lng];
+
+    if (!marker) {
+      marker = L.marker(latlng, { icon: driverIcon }).addTo(map);
+    } else {
+      marker.setLatLng(latlng);
+    }
+    map.panTo(latlng);
+
+    trail.push(latlng);
+    if (trailLine) map.removeLayer(trailLine);
+    trailLine = L.polyline(trail, { color: '#2563eb', weight: 3, opacity: 0.6 }).addTo(map);
+
+    document.getElementById('status').textContent =
+      `Connected — last update ${new Date(update.timestamp).toLocaleTimeString()}`;
+  }
+
+  // --- Plain WebSocket connection (no SockJS/STOMP layer needed here) ---
+  const statusEl = document.getElementById('status');
+  const socket = new WebSocket('ws://' + location.hostname + ':8887');
+
+  socket.onopen = () => {
+    statusEl.classList.add('connected');
+    statusEl.textContent = 'Connected — waiting for driver…';
+  };
+
+  socket.onmessage = (event) => {
+    const update = JSON.parse(event.data);
+    updateDriverPosition(update);
+  };
+
+  socket.onclose = () => {
+    statusEl.classList.remove('connected');
+    statusEl.textContent = 'Disconnected';
+  };
+
+  socket.onerror = () => {
+    statusEl.textContent = 'Connection error';
+  };
+</script>
+
+</body>
+</html>
